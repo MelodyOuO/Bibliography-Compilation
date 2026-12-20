@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>《治學方法》書目格式一鍵轉換器 v2</title>
+<script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/full.js" async></script>
+<style>
+  :root { --bg: #f6f7fb; --card: #ffffff; --primary: #3b5bdb; --primary-hover: #2f49b8; --border: #dce1ec; --text: #222; --muted: #666; }
+  * { box-sizing: border-box; }
+  body { font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+  .wrap { max-width: 1140px; margin: 0 auto; }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.03); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .tab { padding: 6px 11px; border: 1px solid var(--border); border-radius: 6px; background: #fff; cursor: pointer; font-size: 13px; }
+  .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .hint { background: #f0f4ff; border-left: 4px solid var(--primary); padding: 9px 12px; font-size: 12.5px; line-height: 1.6; border-radius: 4px; margin-bottom: 10px; }
+  textarea { width: 100%; height: 290px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-family: monospace; font-size: 13px; line-height: 1.5; resize: vertical; }
+  #outputArea { height: 340px; font-family: "DFKai-SB", "標楷體", "PMingLiU", "新細明體", serif; font-size: 15px; line-height: 1.65; background: #fff; color: #111; }
+  .opts { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 10px 0; font-size: 13px; }
+  .opts label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  button.btn { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; font-size: 13.5px; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-green { background: #198754; color: #fff; }
+  .btn-green:hover { background: #146c43; }
+  .btn-gray { background: #e9ecef; color: #333; }
+  .btn-gray:hover { background: #dde2e6; }
+  .warn { background: #fff3cd; border: 1px solid #ffe69c; color: #664d03; padding: 8px 12px; border-radius: 6px; font-size: 12.5px; margin-bottom: 10px; display: none; }
+  .stat { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .toast { position: fixed; bottom: 20px; right: 20px; background: #222; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📚《治學方法》專家文獻目錄一鍵轉換器 v2</h1>
+  <div class="sub">無粗體、無空行、強制全形空白縮排、支援「第X期（總第X期）」、半形數字、全形「－」、民國轉西元！</div>
+
+  <div class="grid">
+    <!-- 左側輸入區 -->
+    <div class="card">
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-mode="tw_journal">D 臺灣期刊 (Excel貼)</button>
+        <button class="tab" data-mode="cn_journal">D 大陸期刊 (Excel貼)</button>
+        <button class="tab" data-mode="cnki">知網(CNKI)引文一鍵貼</button>
+        <button class="tab" data-mode="collection">D 論文集單篇 (Excel貼)</button>
+        <button class="tab" data-mode="book">B/E 專書 (Excel貼)</button>
+        <button class="tab" data-mode="thesis">E 博碩士論文 (Excel貼)</button>
+        <button class="tab" data-mode="bio">A 傳記資料 (Excel貼)</button>
+      </div>
+
+      <div class="hint" id="hintBox"></div>
+
+      <textarea id="inputArea" placeholder="把資料貼在這裡..."></textarea>
+
+      <div class="opts">
+        <label><input type="checkbox" id="optS2T" checked> 簡體自動轉繁體</label>
+        <label><input type="checkbox" id="optZhuan" checked> 作者自動補「撰」</label>
+        <label><input type="checkbox" id="optMerge" checked> 同篇名＋同作者自動合併</label>
+        <label><input type="checkbox" id="optSort"> 依西元年份舊→新排序</label>
+      </div>
+
+      <div class="btns">
+        <button class="btn btn-primary" onclick="convert()">⚡ 立即轉換</button>
+        <button class="btn btn-gray" onclick="loadSample()">貼入測試範例</button>
+        <button class="btn btn-gray" onclick="document.getElementById('inputArea').value=''">清空</button>
+      </div>
+    </div>
+
+    <!-- 右側輸出區 -->
+    <div class="card">
+      <div class="stat">
+        <span id="countInfo">尚未轉換</span>
+        <span id="openccStatus">繁簡引擎載入中...</span>
+      </div>
+      <div class="warn" id="warnBox"></div>
+      <textarea id="outputArea" placeholder="轉換結果會顯示在這裡（無粗體、無空行、保留兩個全形空白縮排，可直接微調再複製）"></textarea>
+      <div class="btns" style="margin-top:10px;">
+        <button class="btn btn-green" onclick="copyOutput()">📋 一鍵複製（無空行＋縮排兩格，直接貼進 Word）</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">已複製！直接到 Word 按 Ctrl+V（或 Cmd+V）貼上</div>
+
+<script>
+let currentMode = 'tw_journal';
+let s2tConverter = null;
+
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    const st = document.getElementById('openccStatus');
+    if (window.OpenCC) {
+      s2tConverter = OpenCC.Converter({ from: 'cn', to: 'tw' });
+      st.textContent = '✅ 簡轉繁引擎就緒';
+    } else {
+      st.textContent = '⚠️ 離線中（可用 Word 內建簡轉繁）';
+    }
+  }, 500);
+});
+
+const HINTS = {
+  tw_journal: `<b>從 Excel 複製貼上（支援 7 欄或 6 欄）：</b><br>
+    7 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 卷期(如第12卷第8期或36) ｜ 總期數(如224，無則留空) ｜ 頁碼 ｜ 出版年月</code><br>
+    6 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 卷期(可直接寫 第12卷第8期(總224期)) ｜ 頁碼 ｜ 出版年月</code>`,
+  cn_journal: `<b>從 Excel 複製貼上（支援 7 欄或 6 欄）：</b><br>
+    7 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 期數(如1989年第2期或2) ｜ 總期數(如60，無則留空) ｜ 頁碼 ｜ 出版年月</code><br>
+    6 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 年期(如1989年第2期(總60期)) ｜ 頁碼 ｜ 出版年月</code>`,
+  cnki: `<b>知網 CNKI「導出參考文獻」直接整段貼上！</b><br>支援 <code>[J]</code> 期刊與 <code>[D]</code> 博碩士論文（若期刊有總期數，可在轉換後右側直接補上或用 Excel 7 欄貼上）：<br><code>[1]王樹民.趙翼的史學成就[J].史學史研究,1983,(02):12-20.</code>`,
+  collection: `<b>從 Excel 複製貼上（論文集單篇），共 7 欄：</b><br><code>篇名 ｜ 作者 ｜ 論文集書名 ｜ 頁碼 ｜ 出版地 ｜ 出版社全名 ｜ 出版年月</code>`,
+  book: `<b>從 Excel 複製貼上（B 類年譜 / E 類研究專書），共 6 欄：</b><br><code>書名 ｜ 作者 ｜ 出版地 ｜ 出版社全名 ｜ 總頁數(如287或5,302) ｜ 出版年月</code>`,
+  thesis: `<b>從 Excel 複製貼上（E 類博碩士論文，免出版地），共 5 欄：</b><br><code>論文名 ｜ 作者 ｜ 學校系所學位(如臺灣大學中文所碩士論文) ｜ 總頁數 ｜ 出版年月</code>`,
+  bio: `<b>從 Excel 複製貼上（A 類傳記資料），共 7 欄（後 3 欄古籍可留空）：</b><br><code>篇名 ｜ 作者 ｜ 出處書名與卷數 ｜ 頁碼 ｜ 出版地 ｜ 出版社全名 ｜ 出版年月</code>`
+};
+
+const SAMPLES = {
+  tw_journal: `趙翼《甌北詩話》說宋詩——以蘇軾、黃庭堅詩為討論核心\t張高評\t成大中文學報\t36\t\t37-74\t101.03
+趙翼史學思想研究\t李小明\t大陸雜誌\t第12卷第8期\t224\t4-29\t民國68年9月`,
+  cn_journal: `赵翼与清代考据学\t郝润华\t西北师大学报（社会科学版）\t2\t60\t96-99\t1989.03
+赵翼的史学成就\t王树民\t史学史研究\t1983年第2期\t\t12-20\t1983.05`,
+  cnki: `[1]王树民.赵翼的史学成就[J].史学史研究,1983,(02):12-20.
+[2]陈清云.赵翼年谱新编[D].上海师范大学,2013.`,
+  collection: `趙翼的史學批評\t杜維運\t清代史學論文集\t143-154\t臺北市\t文史哲出版社\t民國78年3月`,
+  book: `趙翼傳\t杜維運\t臺北市\t時報文化出版事業有限公司\t5,302\t民國72年5月
+趙翼年譜新編\t陳清雲\t上海市\t上海古籍出版社\t628\t2017.02`,
+  thesis: `趙翼詩論研究\t王大明\t東吳大學中國文學研究所碩士論文\t194\t民國98年6月`,
+  bio: `趙先生翼\t（清）徐世昌纂\t《清儒學案小傳》卷7　《清代傳記叢刊》第6冊\t224\t臺北市\t明文書局\t民國74年5月`
+};
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentMode = btn.dataset.mode;
+    document.getElementById('hintBox').innerHTML = HINTS[currentMode];
+  });
+});
+document.getElementById('hintBox').innerHTML = HINTS[currentMode];
+
+function loadSample() {
+  document.getElementById('inputArea').value = SAMPLES[currentMode];
+  convert();
+}
+
+function toHalfNum(s) {
+  return (s || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+}
+
+function convText(s) {
+  if (!s) return '';
+  let out = s.trim();
+  if (document.getElementById('optS2T').checked && s2tConverter) {
+    out = s2tConverter(out);
+  }
+  return toHalfNum(out);
+}
+
+function formatDate(raw) {
+  let s = convText(raw);
+  if (!s) return '';
+  let m;
+  if ((m = s.match(/民[國国]?\s*(\d{2,3})\s*年(?:\s*0?(\d{1,2})\s*月)?/))) {
+    return `${parseInt(m[1], 10) + 1911}年${m[2] ? parseInt(m[2], 10) + '月' : ''}`;
+  }
+  if ((m = s.match(/^(\d{2,3})[./-]0?(\d{1,2})(?:[./-]\d{1,2})?$/)) && parseInt(m[1], 10) <= 140) {
+    return `${parseInt(m[1], 10) + 1911}年${parseInt(m[2], 10)}月`;
+  }
+  if ((m = s.match(/^(\d{4})[./-]0?(\d{1,2})(?:[./-]\d{1,2})?$/))) {
+    return `${m[1]}年${parseInt(m[2], 10)}月`;
+  }
+  if ((m = s.match(/^(\d{4})0?(\d{2})$/)) && parseInt(m[2], 10) <= 12) {
+    return `${m[1]}年${parseInt(m[2], 10)}月`;
+  }
+  if ((m = s.match(/(\d{4})\s*年\s*0?(\d{1,2})\s*月/))) {
+    return `${m[1]}年${parseInt(m[2], 10)}月`;
+  }
+  if ((m = s.match(/^(\d{4})$/))) {
+    return `${m[1]}年`;
+  }
+  return s;
+}
+
+function extractSortYear(dateStr) {
+  const m = (dateStr || '').match(/(\d{4})年(?:(\d{1,2})月)?/);
+  if (!m) return 999999;
+  return parseInt(m[1], 10) * 100 + (m[2] ? parseInt(m[2], 10) : 0);
+}
+
+function formatVolIssue(volRaw, totalRaw, mode, dateStr) {
+  let v = convText(volRaw);
+  let t = convText(totalRaw);
+
+  // 先把卷期裡已經寫的 (總60期) / （總第60期）統一標準化
+  v = v.replace(/[（(]\s*總第?\s*0?(\d+)\s*期?\s*[）)]/g, '（總第$1期）');
+
+  // 若只填純數字（例如 36 或 2）
+  if (/^0?\d+$/.test(v)) {
+    const num = parseInt(v, 10);
+    if (mode === 'cn_journal') {
+      const ym = (dateStr || '').match(/(\d{4})年/);
+      v = ym ? `${ym[1]}年第${num}期` : `第${num}期`;
+    } else {
+      v = `第${num}期`;
+    }
+  } else {
+    // 支援 12:8 或 12(8) 或 12卷8期
+    let mVI = v.match(/^第?0?(\d+)\s*[卷:：(（]\s*第?0?(\d+)\s*[期)）]?$/);
+    if (mVI) {
+      v = `第${parseInt(mVI[1], 10)}卷第${parseInt(mVI[2], 10)}期`;
+    } else {
+      // 去掉期數前導 0，如 第02期 -> 第2期
+      v = v.replace(/第0+(\d+)([卷期])/g, '第$1$2');
+    }
+  }
+
+  // 處理獨立的「總期數」欄位
+  if (t && !v.includes('總第')) {
+    const tm = t.match(/(\d+)/);
+    if (tm) {
+      v += `（總第${parseInt(tm[1], 10)}期）`;
+    }
+  }
+  return v;
+}
+
+function formatRangePages(raw) {
+  let s = convText(raw).replace(/^[頁页第pP.\s]+/, '').replace(/[頁页\s]+$/, '');
+  if (!s) return '';
+  s = s.replace(/[-–—~至]+/g, '－');
+  return '頁' + s;
+}
+
+function formatTotalPages(raw) {
+  let s = convText(raw).replace(/[頁页\s]+/g, '').replace(/,/g, '，');
+  if (!s) return '';
+  return s + '頁';
+}
+
+function formatAuthor(raw) {
+  let s = convText(raw).replace(/[,，;；]+/g, '、');
+  if (!s) return '';
+  if (document.getElementById('optZhuan').checked && !/[撰編輯纂注校譯著錄]$/.test(s)) {
+    s += '撰';
+  }
+  return s;
+}
+
+function wrapTitle(raw, isBook) {
+  let s = convText(raw);
+  if (!s) return '';
+  if (isBook) {
+    s = s.replace(/^《/, '').replace(/》$/, '');
+    return `《${s}》`;
+  } else {
+    s = s.replace(/^〈/, '').replace(/〉$/, '');
+    return `〈${s}〉`;
+  }
+}
+
+function wrapBookKeepInner(raw) {
+  let s = convText(raw);
+  if (!s) return '';
+  if (s.includes('《')) return s;
+  // 若有副刊名如 西北師大學報（社會科學版），只把書名號套在括號前
+  let m = s.match(/^([^（(]+?)([（(].+)$/);
+  if (m) return `《${m[1].trim()}》${m[2].trim()}`;
+  return `《${s}》`;
+}
+
+function joinParts(arr) {
+  return arr.filter(x => x && x.trim() !== '').join('　');
+}
+
+function parseLine(line) {
+  if (currentMode === 'cnki') {
+    let s = line.trim();
+    let mJ = s.match(/^(?:\[\d+\]\s*)?(.+?)\.\s*(.+?)\[J\]\.\s*(.+?)[,，]\s*(\d{4})\s*[,，]?\s*(?:(\d+)\s*)?\(\s*0?(\d+)\s*\)\s*(?:[:：]\s*([0-9a-zA-Z\-–—+~]+))?\.?$/);
+    if (mJ) {
+      let [, author, title, journal, year, vol, issue, pages] = mJ;
+      let volIssue = vol ? `第${parseInt(vol,10)}卷第${parseInt(issue,10)}期` : `${year}年第${parseInt(issue,10)}期`;
+      let line1 = joinParts([wrapTitle(title, false), formatAuthor(author)]);
+      let dateStr = `${year}年`;
+      let line2 = joinParts([`${wrapBookKeepInner(journal)}${volIssue}`, formatRangePages(pages), dateStr]);
+      return { key: line1, line1, line2, sortKey: extractSortYear(dateStr) };
+    }
+    let mD = s.match(/^(?:\[\d+\]\s*)?(.+?)\.\s*(.+?)\[D\]\.\s*(.+?)[,，]\s*(\d{4})\.?$/);
+    if (mD) {
+      let [, author, title, school, year] = mD;
+      let line1 = joinParts([wrapTitle(title, true), formatAuthor(author)]);
+      let dateStr = `${year}年`;
+      let line2 = joinParts([`${convText(school)}學位論文（請補碩／博士與頁數）`, dateStr]);
+      return { key: line1, line1, line2, sortKey: extractSortYear(dateStr) };
+    }
+    return null;
+  }
+
+  let cols = line.includes('\t') ? line.split('\t') : line.split(/\s{2,}/);
+  cols = cols.map(c => c.trim());
+  if (/^(篇名|論文名稱|書名|題名|Title)$/i.test(cols[0])) return null;
+
+  if (currentMode === 'tw_journal' || currentMode === 'cn_journal') {
+    let title, author, journal, vol, totalIssue, pages, date;
+    if (cols.length >= 7) {
+      [title, author, journal, vol, totalIssue, pages, date] = cols;
+    } else {
+      [title, author, journal, vol, pages, date] = cols;
+      totalIssue = '';
+    }
+    let line1 = joinParts([wrapTitle(title, false), formatAuthor(author)]);
+    let dateStr = formatDate(date);
+    let vi = formatVolIssue(vol, totalIssue, currentMode, dateStr);
+    let line2 = joinParts([`${wrapBookKeepInner(journal)}${vi}`, formatRangePages(pages), dateStr]);
+    return { key: line1, line1, line2, sortKey: extractSortYear(dateStr) };
+  }
+  if (currentMode === 'collection') {
+    let [title, author, book, pages, place, pub, date] = cols;
+    let line1 = joinParts([wrapTitle(title, false), formatAuthor(author)]);
+    let dateStr = formatDate(date);
+    let bp = wrapBookKeepInner(book) + formatRangePages(pages);
+    let line2 = joinParts([bp, convText(place), convText(pub), dateStr]);
+    return { key: line1, line1, line2, sortKey: extractSortYear(dateStr) };
+  }
+  if (currentMode === 'book') {
+    let [title, author, place, pub, pages, date] = cols;
+    let line1 = joinParts([wrapTitle(title, true), formatAuthor(author)]);
+    let dateStr = formatDate(date);
+    let line2 = joinParts([convText(place), convText(pub), formatTotalPages(pages), dateStr]);
+    return { key: line1, line1, line2, sortKey: extractSortYear(dateStr) };
+  }
+  if (currentMode === 'thesis') {
+    let [title, author, school, pages, date] = cols;
+    let line1 = joinParts([wrapTitle(title, true), formatAuthor(author)]);
+    let dateStr = formatDate(date);
+    let line2 = joinParts([convText(school), formatTotalPages(pages), dateStr]);
+    return { key: line1, line1, line2, sortKey: extractSortYear(dateStr) };
+  }
+  if (currentMode === 'bio') {
+    let [title, author, source, pages, place, pub, date] = cols;
+    let line1 = joinParts([wrapTitle(title, false), formatAuthor(author)]);
+    let dateStr = formatDate(date);
+    let line2 = joinParts([convText(source), formatRangePages(pages), convText(place), convText(pub), dateStr]);
+    return { key: line1, line1, line2, sortKey: extractSortYear(dateStr) };
+  }
+  return null;
+}
+
+function convert() {
+  const raw = document.getElementById('inputArea').value;
+  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  let items = [];
+  let failed = 0;
+
+  for (const line of lines) {
+    const res = parseLine(line);
+    if (res) items.push(res);
+    else failed++;
+  }
+
+  if (document.getElementById('optSort').checked) {
+    items.sort((a, b) => a.sortKey - b.sortKey);
+  }
+
+  let grouped = [];
+  if (document.getElementById('optMerge').checked) {
+    const map = new Map();
+    for (const it of items) {
+      if (!map.has(it.key)) {
+        const entry = { line1: it.line1, sublines: [it.line2] };
+        map.set(it.key, entry);
+        grouped.push(entry);
+      } else {
+        const entry = map.get(it.key);
+        if (!entry.sublines.includes(it.line2)) entry.sublines.push(it.line2);
+      }
+    }
+  } else {
+    grouped = items.map(it => ({ line1: it.line1, sublines: [it.line2] }));
+  }
+
+  let outLines = [];
+  let warnings = [];
+
+  for (const g of grouped) {
+    outLines.push(g.line1);
+    for (const sub of g.sublines) {
+      outLines.push('　　' + sub);
+      if (/商務(?!印書館)/.test(sub)) warnings.push('發現「商務」簡稱，記得改「臺灣商務印書館」或「商務印書館」');
+      if (/[台臺]大(?!中文|大學)/.test(sub)) warnings.push('發現「台大/臺大」簡稱，記得寫全名「國立臺灣大學」');
+      if (/浦渚|朝鮮|中庸|四端七情/.test(g.line1 + sub)) warnings.push(`疑似混到韓國儒學家趙翼：${g.line1}`);
+    }
+  }
+
+  document.getElementById('outputArea').value = outLines.join('\n');
+  document.getElementById('countInfo').textContent = `共轉出 ${grouped.length} 條書目（原始 ${items.length} 筆${failed ? `，略過 ${failed} 行` : ''}）`;
+
+  const warnBox = document.getElementById('warnBox');
+  const uniqWarns = [...new Set(warnings)];
+  if (uniqWarns.length) {
+    warnBox.style.display = 'block';
+    warnBox.innerHTML = '⚠️ <b>防雷提醒：</b><br>' + uniqWarns.map(w => '• ' + w).join('<br>');
+  } else {
+    warnBox.style.display = 'none';
+  }
+}
+
+function copyOutput() {
+  const area = document.getElementById('outputArea');
+  area.select();
+  area.setSelectionRange(0, area.value.length);
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(area.value).then(() => showToast());
+  } else {
+    document.execCommand('copy');
+    showToast();
+  }
+}
+
+function showToast() {
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
