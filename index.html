@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>《治學方法》書目格式一鍵轉換器 v2</title>
+<title>《治學方法》書目格式一鍵轉換器 v3</title>
 <script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/full.js" async></script>
 <style>
   :root { --bg: #f6f7fb; --card: #ffffff; --primary: #3b5bdb; --primary-hover: #2f49b8; --border: #dce1ec; --text: #222; --muted: #666; }
@@ -31,7 +31,7 @@
   .btn-green:hover { background: #146c43; }
   .btn-gray { background: #e9ecef; color: #333; }
   .btn-gray:hover { background: #dde2e6; }
-  .warn { background: #fff3cd; border: 1px solid #ffe69c; color: #664d03; padding: 8px 12px; border-radius: 6px; font-size: 12.5px; margin-bottom: 10px; display: none; }
+  .warn { background: #fff3cd; border: 1px solid #ffe69c; color: #664d03; padding: 8px 12px; border-radius: 6px; font-size: 12.5px; margin-bottom: 10px; display: none; max-height: 140px; overflow-y: auto; }
   .stat { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
   .toast { position: fixed; bottom: 20px; right: 20px; background: #222; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; }
   .toast.show { opacity: 1; }
@@ -39,16 +39,16 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>📚《治學方法》專家文獻目錄一鍵轉換器 v2</h1>
-  <div class="sub">無粗體、無空行、強制全形空白縮排、支援「第X期（總第X期）」、半形數字、全形「－」、民國轉西元！</div>
+  <h1>📚《治學方法》專家文獻目錄一鍵轉換器 v3</h1>
+  <div class="sub">無粗體、無空行、自動清除知網隱形亂碼、簡體引號轉「」、全形空白縮排、防雷偵測（韓國趙翼＋賣茶老闆趙翼）！</div>
 
   <div class="grid">
     <!-- 左側輸入區 -->
     <div class="card">
       <div class="tabs" id="tabs">
-        <button class="tab active" data-mode="tw_journal">D 臺灣期刊 (Excel貼)</button>
+        <button class="tab active" data-mode="cnki">知網(CNKI)引文一鍵貼</button>
+        <button class="tab" data-mode="tw_journal">D 臺灣期刊 (Excel貼)</button>
         <button class="tab" data-mode="cn_journal">D 大陸期刊 (Excel貼)</button>
-        <button class="tab" data-mode="cnki">知網(CNKI)引文一鍵貼</button>
         <button class="tab" data-mode="collection">D 論文集單篇 (Excel貼)</button>
         <button class="tab" data-mode="book">B/E 專書 (Excel貼)</button>
         <button class="tab" data-mode="thesis">E 博碩士論文 (Excel貼)</button>
@@ -60,10 +60,11 @@
       <textarea id="inputArea" placeholder="把資料貼在這裡..."></textarea>
 
       <div class="opts">
-        <label><input type="checkbox" id="optS2T" checked> 簡體自動轉繁體</label>
-        <label><input type="checkbox" id="optZhuan" checked> 作者自動補「撰」</label>
-        <label><input type="checkbox" id="optMerge" checked> 同篇名＋同作者自動合併</label>
-        <label><input type="checkbox" id="optSort"> 依西元年份舊→新排序</label>
+        <label><input type="checkbox" id="optS2T" checked> 簡轉繁</label>
+        <label><input type="checkbox" id="optQuote" checked> 引號“”改「」</label>
+        <label><input type="checkbox" id="optZhuan" checked> 作者補「撰」</label>
+        <label><input type="checkbox" id="optMerge" checked> 同篇名自動合併</label>
+        <label><input type="checkbox" id="optSort"> 依年份舊→新排序</label>
       </div>
 
       <div class="btns">
@@ -80,18 +81,18 @@
         <span id="openccStatus">繁簡引擎載入中...</span>
       </div>
       <div class="warn" id="warnBox"></div>
-      <textarea id="outputArea" placeholder="轉換結果會顯示在這裡（無粗體、無空行、保留兩個全形空白縮排，可直接微調再複製）"></textarea>
+      <textarea id="outputArea" placeholder="轉換結果會顯示在這裡（無粗體、無空行、保留兩個全形空白縮排，已自動清除隱形字元）"></textarea>
       <div class="btns" style="margin-top:10px;">
-        <button class="btn btn-green" onclick="copyOutput()">📋 一鍵複製（無空行＋縮排兩格，直接貼進 Word）</button>
+        <button class="btn btn-green" onclick="copyOutput()">📋 一鍵複製（直接貼進 Google 文件 / Word）</button>
       </div>
     </div>
   </div>
 </div>
 
-<div class="toast" id="toast">已複製！直接到 Word 按 Ctrl+V（或 Cmd+V）貼上</div>
+<div class="toast" id="toast">已複製！直接貼上即可（無空行＋縮排兩格）</div>
 
 <script>
-let currentMode = 'tw_journal';
+let currentMode = 'cnki';
 let s2tConverter = null;
 
 window.addEventListener('load', () => {
@@ -107,13 +108,13 @@ window.addEventListener('load', () => {
 });
 
 const HINTS = {
+  cnki: `<b>知網 CNKI「導出參考文獻」直接整段貼上！</b><br>有卷數會自動轉 <code>第X卷第X期</code>（不重複年份），無卷數自動轉 <code>YYYY年第X期</code>，並支援 <code>[D]</code> 碩博論與 <code>36-40+93</code> 跳頁！`,
   tw_journal: `<b>從 Excel 複製貼上（支援 7 欄或 6 欄）：</b><br>
-    7 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 卷期(如第12卷第8期或36) ｜ 總期數(如224，無則留空) ｜ 頁碼 ｜ 出版年月</code><br>
-    6 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 卷期(可直接寫 第12卷第8期(總224期)) ｜ 頁碼 ｜ 出版年月</code>`,
+    7 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 卷期(如第12卷第8期或36) ｜ 總期數(可留空) ｜ 頁碼 ｜ 出版年月</code><br>
+    6 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 卷期 ｜ 頁碼 ｜ 出版年月</code>`,
   cn_journal: `<b>從 Excel 複製貼上（支援 7 欄或 6 欄）：</b><br>
-    7 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 期數(如1989年第2期或2) ｜ 總期數(如60，無則留空) ｜ 頁碼 ｜ 出版年月</code><br>
-    6 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 年期(如1989年第2期(總60期)) ｜ 頁碼 ｜ 出版年月</code>`,
-  cnki: `<b>知網 CNKI「導出參考文獻」直接整段貼上！</b><br>支援 <code>[J]</code> 期刊與 <code>[D]</code> 博碩士論文（若期刊有總期數，可在轉換後右側直接補上或用 Excel 7 欄貼上）：<br><code>[1]王樹民.趙翼的史學成就[J].史學史研究,1983,(02):12-20.</code>`,
+    7 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 卷期(如第43卷第1期或2) ｜ 總期數(可留空) ｜ 頁碼 ｜ 出版年月</code><br>
+    6 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 卷期 ｜ 頁碼 ｜ 出版年月</code>`,
   collection: `<b>從 Excel 複製貼上（論文集單篇），共 7 欄：</b><br><code>篇名 ｜ 作者 ｜ 論文集書名 ｜ 頁碼 ｜ 出版地 ｜ 出版社全名 ｜ 出版年月</code>`,
   book: `<b>從 Excel 複製貼上（B 類年譜 / E 類研究專書），共 6 欄：</b><br><code>書名 ｜ 作者 ｜ 出版地 ｜ 出版社全名 ｜ 總頁數(如287或5,302) ｜ 出版年月</code>`,
   thesis: `<b>從 Excel 複製貼上（E 類博碩士論文，免出版地），共 5 欄：</b><br><code>論文名 ｜ 作者 ｜ 學校系所學位(如臺灣大學中文所碩士論文) ｜ 總頁數 ｜ 出版年月</code>`,
@@ -121,12 +122,13 @@ const HINTS = {
 };
 
 const SAMPLES = {
+  cnki: `[1]曹诣珍,蒋飞雪.“性灵”和“格调”的互动——赵翼与王昶交游考[J].常州大学学报(社会科学版),2024,25(05):97-107.
+[2]单磊.赵翼对陈垣创立史源学的影响[J].五邑大学学报(社会科学版),2026,(02):36-40+93.
+[3]陈清云.赵翼年谱新编[D].上海师范大学,2013.`,
   tw_journal: `趙翼《甌北詩話》說宋詩——以蘇軾、黃庭堅詩為討論核心\t張高評\t成大中文學報\t36\t\t37-74\t101.03
 趙翼史學思想研究\t李小明\t大陸雜誌\t第12卷第8期\t224\t4-29\t民國68年9月`,
-  cn_journal: `赵翼与清代考据学\t郝润华\t西北师大学报（社会科学版）\t2\t60\t96-99\t1989.03
-赵翼的史学成就\t王树民\t史学史研究\t1983年第2期\t\t12-20\t1983.05`,
-  cnki: `[1]王树民.赵翼的史学成就[J].史学史研究,1983,(02):12-20.
-[2]陈清云.赵翼年谱新编[D].上海师范大学,2013.`,
+  cn_journal: `赵翼“才性论”与康德“天才论”的比较研究\t秦瑞斌\t今古文创\t2\t\t38-41\t2023.12
+赵翼与清代考据学\t郝润华\t西北师大学报（社会科学版）\t2\t60\t96-99\t1989.03`,
   collection: `趙翼的史學批評\t杜維運\t清代史學論文集\t143-154\t臺北市\t文史哲出版社\t民國78年3月`,
   book: `趙翼傳\t杜維運\t臺北市\t時報文化出版事業有限公司\t5,302\t民國72年5月
 趙翼年譜新編\t陳清雲\t上海市\t上海古籍出版社\t628\t2017.02`,
@@ -149,15 +151,23 @@ function loadSample() {
   convert();
 }
 
+function stripInvisible(s) {
+  return (s || '').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '');
+}
+
 function toHalfNum(s) {
   return (s || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
 }
 
 function convText(s) {
   if (!s) return '';
-  let out = s.trim();
+  let out = stripInvisible(s).trim();
   if (document.getElementById('optS2T').checked && s2tConverter) {
     out = s2tConverter(out);
+  }
+  out = out.replace(/廿二史釗答記/g, '廿二史劄記');
+  if (document.getElementById('optQuote').checked) {
+    out = out.replace(/“/g, '「').replace(/”/g, '」').replace(/‘/g, '『').replace(/’/g, '』');
   }
   return toHalfNum(out);
 }
@@ -196,11 +206,8 @@ function extractSortYear(dateStr) {
 function formatVolIssue(volRaw, totalRaw, mode, dateStr) {
   let v = convText(volRaw);
   let t = convText(totalRaw);
-
-  // 先把卷期裡已經寫的 (總60期) / （總第60期）統一標準化
   v = v.replace(/[（(]\s*總第?\s*0?(\d+)\s*期?\s*[）)]/g, '（總第$1期）');
 
-  // 若只填純數字（例如 36 或 2）
   if (/^0?\d+$/.test(v)) {
     const num = parseInt(v, 10);
     if (mode === 'cn_journal') {
@@ -210,22 +217,17 @@ function formatVolIssue(volRaw, totalRaw, mode, dateStr) {
       v = `第${num}期`;
     }
   } else {
-    // 支援 12:8 或 12(8) 或 12卷8期
     let mVI = v.match(/^第?0?(\d+)\s*[卷:：(（]\s*第?0?(\d+)\s*[期)）]?$/);
     if (mVI) {
       v = `第${parseInt(mVI[1], 10)}卷第${parseInt(mVI[2], 10)}期`;
     } else {
-      // 去掉期數前導 0，如 第02期 -> 第2期
       v = v.replace(/第0+(\d+)([卷期])/g, '第$1$2');
     }
   }
 
-  // 處理獨立的「總期數」欄位
   if (t && !v.includes('總第')) {
     const tm = t.match(/(\d+)/);
-    if (tm) {
-      v += `（總第${parseInt(tm[1], 10)}期）`;
-    }
+    if (tm) v += `（總第${parseInt(tm[1], 10)}期）`;
   }
   return v;
 }
@@ -245,6 +247,8 @@ function formatTotalPages(raw) {
 
 function formatAuthor(raw) {
   let s = convText(raw).replace(/[,，;；]+/g, '、');
+  // 修正「梁」姓簡轉繁誤轉成「樑」
+  s = s.replace(/(^|、)樑/g, '$1梁');
   if (!s) return '';
   if (document.getElementById('optZhuan').checked && !/[撰編輯纂注校譯著錄]$/.test(s)) {
     s += '撰';
@@ -253,7 +257,7 @@ function formatAuthor(raw) {
 }
 
 function wrapTitle(raw, isBook) {
-  let s = convText(raw);
+  let s = convText(raw).replace(/([\u4e00-\u9fff]),/g, '$1，').replace(/,([\u4e00-\u9fff])/g, '，$1');
   if (!s) return '';
   if (isBook) {
     s = s.replace(/^《/, '').replace(/》$/, '');
@@ -265,11 +269,10 @@ function wrapTitle(raw, isBook) {
 }
 
 function wrapBookKeepInner(raw) {
-  let s = convText(raw);
+  let s = convText(raw).replace(/\(/g, '（').replace(/\)/g, '）');
   if (!s) return '';
   if (s.includes('《')) return s;
-  // 若有副刊名如 西北師大學報（社會科學版），只把書名號套在括號前
-  let m = s.match(/^([^（(]+?)([（(].+)$/);
+  let m = s.match(/^([^（]+?)(（.+）)$/);
   if (m) return `《${m[1].trim()}》${m[2].trim()}`;
   return `《${s}》`;
 }
@@ -279,6 +282,7 @@ function joinParts(arr) {
 }
 
 function parseLine(line) {
+  line = stripInvisible(line);
   if (currentMode === 'cnki') {
     let s = line.trim();
     let mJ = s.match(/^(?:\[\d+\]\s*)?(.+?)\.\s*(.+?)\[J\]\.\s*(.+?)[,，]\s*(\d{4})\s*[,，]?\s*(?:(\d+)\s*)?\(\s*0?(\d+)\s*\)\s*(?:[:：]\s*([0-9a-zA-Z\-–—+~]+))?\.?$/);
@@ -391,9 +395,12 @@ function convert() {
     outLines.push(g.line1);
     for (const sub of g.sublines) {
       outLines.push('　　' + sub);
-      if (/商務(?!印書館)/.test(sub)) warnings.push('發現「商務」簡稱，記得改「臺灣商務印書館」或「商務印書館」');
+      const both = g.line1 + sub;
+      if (/商務(?!印書館)/.test(sub)) warnings.push('發現「商務」簡稱，記得改全名「臺灣商務印書館」或「商務印書館」');
       if (/[台臺]大(?!中文|大學)/.test(sub)) warnings.push('發現「台大/臺大」簡稱，記得寫全名「國立臺灣大學」');
-      if (/浦渚|朝鮮|中庸|四端七情/.test(g.line1 + sub)) warnings.push(`疑似混到韓國儒學家趙翼：${g.line1}`);
+      if (/(大學學|學院學)》/.test(sub)) warnings.push(`疑似漏打「報」字：${sub}`);
+      if (/浦渚|朝鮮|中庸|四端七情/.test(both)) warnings.push(`疑似混到韓國儒學家趙翼：${g.line1}`);
+      if (/鄉土鄉親|茶人趙翼|茶行業|農村科技|品牌與防偽/.test(both)) warnings.push(`疑似混到現代賣茶老闆趙翼：${g.line1}`);
     }
   }
 
@@ -404,10 +411,14 @@ function convert() {
   const uniqWarns = [...new Set(warnings)];
   if (uniqWarns.length) {
     warnBox.style.display = 'block';
-    warnBox.innerHTML = '⚠️ <b>防雷提醒：</b><br>' + uniqWarns.map(w => '• ' + w).join('<br>');
+    warnBox.innerHTML = '⚠️ <b>防雷提醒：</b><br>' + uniqWarns.map(w => '• ' + esc(w)).join('<br>');
   } else {
     warnBox.style.display = 'none';
   }
+}
+
+function esc(s) {
+  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
 function copyOutput() {
