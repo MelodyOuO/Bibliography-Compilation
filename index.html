@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>《治學方法》書目格式一鍵轉換器 v4</title>
+<title>《治學方法》書目格式一鍵轉換器 v5</title>
 <script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/full.js" async></script>
 <style>
   :root { --bg: #f6f7fb; --card: #ffffff; --primary: #3b5bdb; --primary-hover: #2f49b8; --border: #dce1ec; --text: #222; --muted: #666; }
@@ -43,15 +43,16 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>📚《治學方法》專家文獻目錄一鍵轉換器 v4</h1>
-  <div class="sub">新增：知網合刊/增刊/DOI 全支援、顯示略過原文、修正韓國誤判、一鍵「成品跨頁合併＋去重＋排序」！</div>
+  <h1>📚《治學方法》專家文獻目錄一鍵轉換器 v5</h1>
+  <div class="sub">新增：華藝 APA 引文一鍵解析（自動刪網址＋從 DocID/DOI 挖出發表月份！）、知網引文、Excel 貼上、成品跨頁合併！</div>
 
   <div class="grid">
     <div class="card">
       <div class="tabs" id="tabs">
-        <button class="tab active" data-mode="cnki">知網(CNKI)引文</button>
-        <button class="tab" data-mode="tw_journal">D 臺灣期刊</button>
-        <button class="tab" data-mode="cn_journal">D 大陸期刊</button>
+        <button class="tab active" data-mode="airiti">華藝(APA)引文</button>
+        <button class="tab" data-mode="cnki">知網(CNKI)引文</button>
+        <button class="tab" data-mode="tw_journal">D 臺灣期刊(Excel)</button>
+        <button class="tab" data-mode="cn_journal">D 大陸期刊(Excel)</button>
         <button class="tab" data-mode="collection">D 論文集</button>
         <button class="tab" data-mode="book">B/E 專書</button>
         <button class="tab" data-mode="thesis">E 碩博論</button>
@@ -102,7 +103,7 @@
 <div class="toast" id="toast">已複製！直接貼上即可</div>
 
 <script>
-let currentMode = 'cnki';
+let currentMode = 'airiti';
 let s2tConverter = null;
 
 window.addEventListener('load', () => {
@@ -118,20 +119,23 @@ window.addEventListener('load', () => {
 });
 
 const HINTS = {
-  cnki: `<b>知網 CNKI「導出參考文獻」整段貼上！</b><br>支援 <code>[J]</code>（含合刊 1-2、增刊 S1/Z1、帶 DOI）、<code>[D]</code> 碩博論、<code>[C]</code> 會議、<code>[N]</code> 報紙。若某行失敗會直接紅框列出原文！`,
-  tw_journal: `<b>Excel 貼上（7 欄或 6 欄）：</b><br>7 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 卷期 ｜ 總期數(可留空) ｜ 頁碼 ｜ 出版年月</code><br>6 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 卷期 ｜ 頁碼 ｜ 出版年月</code>`,
+  airiti: `<b>華藝線上圖書館「匯出 APA 格式」直接整段貼上！</b><br>會自動刪掉後面網址，並<b>偷偷從 DocID / DOI 幫你抓出發表月份</b>（支援期刊文章與學位論文、自動接回斷行網址）！`,
+  cnki: `<b>知網 CNKI「導出參考文獻」整段貼上！</b><br>支援 <code>[J]</code>（含合刊 1-2、增刊 S1/Z1、帶 DOI）、<code>[D]</code> 碩博論、<code>[C]</code> 會議、<code>[N]</code> 報紙。`,
+  tw_journal: `<b>Excel 貼上（7 欄或 6 欄；若誤貼華藝 APA 也會自動識別）：</b><br>7 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 卷期 ｜ 總期數(可留空) ｜ 頁碼 ｜ 出版年月</code><br>6 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 卷期 ｜ 頁碼 ｜ 出版年月</code>`,
   cn_journal: `<b>Excel 貼上（7 欄或 6 欄）：</b><br>7 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 卷期 ｜ 總期數(可留空) ｜ 頁碼 ｜ 出版年月</code><br>6 欄：<code>篇名 ｜ 作者 ｜ 期刊名 ｜ 卷期 ｜ 頁碼 ｜ 出版年月</code>`,
   collection: `<b>Excel 貼上（論文集單篇），共 7 欄：</b><br><code>篇名 ｜ 作者 ｜ 論文集書名 ｜ 頁碼 ｜ 出版地 ｜ 出版社全名 ｜ 出版年月</code>`,
   book: `<b>Excel 貼上（B 類年譜 / E 類研究專書），共 6 欄：</b><br><code>書名 ｜ 作者 ｜ 出版地 ｜ 出版社全名 ｜ 總頁數 ｜ 出版年月</code>`,
   thesis: `<b>Excel 貼上（E 類碩博論，免出版地），共 5 欄：</b><br><code>論文名 ｜ 作者 ｜ 學校系所學位 ｜ 總頁數 ｜ 出版年月</code>`,
   bio: `<b>Excel 貼上（A 類傳記），共 7 欄（後 3 欄可留空）：</b><br><code>篇名 ｜ 作者 ｜ 出處書名與卷數 ｜ 頁碼 ｜ 出版地 ｜ 出版社全名 ｜ 出版年月</code>`,
-  merge_existing: `<b>🔄 最後總整理專用！</b>把你 Google 文件裡已經轉好的整批書目（不論分幾次轉的、臺灣＋大陸混在一起都可以）<b>全選貼進來</b>：<br>自動把<b>跨頁重複的同篇名＋同作者合併</b>、刪除完全重複的條目、順便一鍵依年份新→舊／舊→新排序！`
+  merge_existing: `<b>🔄 最後總整理專用！</b>把 Google 文件裡全部轉好的書目<b>全選貼進來</b>：自動合併跨頁同篇名、去重、一鍵排序！`
 };
 
 const SAMPLES = {
+  airiti: `曹美秀（2017）。趙翼的古文《尚書》觀點－以漢、宋學為核心問題的個案研究。臺大文史哲學報，(87)，1-42。https://doi.org/10.6258/bcla.2017.87.01
+柯璟霖（2014）。趙翼史學「斷限」觀念述評－以魏晉南北朝史書為中心。東吳中文線上學術論文，(26)，77-95。https://www.airitilibrary.com/Article/Detail?DocID=20750404-201406-201407020003-201407020003-77-95
+曾志峰（2000）。趙翼論詩詩評析。輔大中研所學刊，(10)，169-186。https://doi.org/10.29444/JGICLDFJCU.200010.0008`,
   cnki: `[1]丁恩全,朱留霞.赵翼论韩愈[J].周口师范学院学报,2005,(1):21-24.
-[2]王成.清代赵翼与朝鲜李瀷对韩愈诗歌的批评——以《瓯北诗话》与《星湖僿说》为据[J].古籍整理研究学刊,2008,(03):55-60.DOI:10.1234/test.
-[3]张三.论赵翼诗学[J].文学评论,2006,(1-2):10-15.`,
+[2]王成.清代赵翼与朝鲜李瀷对韩愈诗歌的批评——以《瓯北诗话》与《星湖僿说》为据[J].古籍整理研究学刊,2008,(03):55-60.`,
   tw_journal: `趙翼《甌北詩話》說宋詩\t張高評\t成大中文學報\t36\t\t37-74\t101.03`,
   cn_journal: `赵翼与清代考据学\t郝润华\t西北师大学报（社会科学版）\t2\t60\t96-99\t1989.03`,
   collection: `趙翼的史學批評\t杜維運\t清代史學論文集\t143-154\t臺北市\t文史哲出版社\t民國78年3月`,
@@ -140,8 +144,6 @@ const SAMPLES = {
   bio: `趙先生翼\t（清）徐世昌纂\t《清儒學案小傳》卷7　《清代傳記叢刊》第6冊\t224\t臺北市\t明文書局\t民國74年5月`,
   merge_existing: `〈趙翼論韓愈〉　丁恩全、朱留霞撰
 　　《周口師範學院學報》2005年第1期　頁21－24　2005年
-〈趙翼論白居易〉　蔣寅撰
-　　《古典文學知識》2015年第5期　頁87－94　2015年9月
 〈趙翼論韓愈〉  丁恩全、朱留霞撰
 　　《複印報刊資料》（中國古代、近代文學研究）2005年第6期　頁40－43　2005年`
 };
@@ -208,7 +210,6 @@ function formatDate(raw) {
 }
 
 function extractSortYear(str) {
-  // 抓最後一個西元年月（因為出版年月排最後）
   const matches = [...(str || '').matchAll(/(\d{4})年(?:(\d{1,2})月)?/g)];
   if (!matches.length) return 0;
   const m = matches[matches.length - 1];
@@ -296,8 +297,70 @@ function normKey(s) {
   return (s || '').replace(/[\s　]+/g, '');
 }
 
+function joinWrappedAiriti(lines) {
+  let joined = [];
+  for (const l of lines) {
+    const startsEntry = /^.{1,50}[（(]\d{4}/.test(l);
+    if (!startsEntry && joined.length) {
+      joined[joined.length - 1] += l;
+    } else {
+      joined.push(l);
+    }
+  }
+  return joined;
+}
+
+function parseAiritiApa(line) {
+  let s = stripInvisible(line).trim();
+  // 先抓出尾巴網址並移除
+  let url = '';
+  let mUrl = s.match(/(https?:\/\/\S+)\s*$/i);
+  if (mUrl) {
+    url = mUrl[1];
+    s = s.slice(0, mUrl.index).trim();
+  }
+
+  // 解析：作者（YYYY）。其餘內容
+  let mHead = s.match(/^(.+?)\s*[（(](\d{4})(?:年\s*0?(\d{1,2})月?)?[)）]\s*[。.]\s*(.+)$/);
+  if (!mHead) return null;
+
+  let [, author, year, month, rest] = mHead;
+  // 彩蛋：若沒寫月份，嘗試從華藝 DocID 或 DOI 抓出 YYYYMM
+  if (!month && url) {
+    const mMo = url.match(new RegExp(year + '(0[1-9]|1[0-2])(?=\\D|$)'));
+    if (mMo) month = mMo[1];
+  }
+  const dateStr = `${year}年${month ? parseInt(month, 10) + '月' : ''}`;
+
+  // 情況 1：華藝碩博士論文（APA）
+  let mTh = rest.match(/^(.+?)\s*[〔\[（(](?:未出版之)?([碩博]士論文)[〕\]）)]\s*[。.]\s*(.+?)[。.]?$/);
+  if (mTh) {
+    let [, title, degree, school] = mTh;
+    let line1 = joinParts([wrapTitle(title, true), formatAuthor(author)]);
+    let line2 = joinParts([`${convText(school)}${degree}`, dateStr]);
+    return { key: normKey(line1), line1, line2, sortKey: extractSortYear(dateStr) };
+  }
+
+  // 情況 2：華藝期刊論文（APA）
+  // 例如：篇名。臺大文史哲學報，(87)，1-42。 或 篇名。某學報，12(3)，45-67。
+  let mJ = rest.match(/^(.+?)([。？！?!])\s*([^。？！?!]+?)[，,]\s*(?:(\d+)\s*)?(?:[(（]\s*0?([0-9A-Za-z\-－/]+)\s*[)）])?\s*(?:[，,]\s*([0-9a-zA-Z\-–—+~－]+))?\s*[。.]?$/);
+  if (mJ) {
+    let [, title, endPunc, journal, vol, issue, pages] = mJ;
+    if (endPunc === '？' || endPunc === '！') title += endPunc;
+    let volIssue = '';
+    if (vol && issue) volIssue = `第${parseInt(vol, 10)}卷第${issue.replace(/-/g, '－')}期`;
+    else if (issue) volIssue = `第${issue.replace(/-/g, '－')}期`;
+    else if (vol) volIssue = `第${parseInt(vol, 10)}期`;
+
+    let line1 = joinParts([wrapTitle(title, false), formatAuthor(author)]);
+    let line2 = joinParts([`${wrapBookKeepInner(journal)}${volIssue}`, formatRangePages(pages), dateStr]);
+    return { key: normKey(line1), line1, line2, sortKey: extractSortYear(dateStr) };
+  }
+
+  return null;
+}
+
 function parseCnkiLines(lines) {
-  // 若貼上時意外斷行（如 [20] 下一行沒有 [數字] 開頭），自動接回上一行
   let joined = [];
   const hasIdx = lines.some(l => /^\[\d+\]/.test(l));
   for (const l of lines) {
@@ -312,11 +375,14 @@ function parseCnkiLines(lines) {
 
 function parseLine(line) {
   line = stripInvisible(line).trim();
+
+  if (currentMode === 'airiti') {
+    return parseAiritiApa(line);
+  }
+
   if (currentMode === 'cnki') {
-    // 去掉尾巴 DOI
     let s = line.replace(/\s*DOI\s*[:：]\s*\S+\.?$/i, '').trim();
 
-    // 1) 期刊 [J]（支援卷、合刊 1-2、增刊 S1/Z1、全形括號、無頁碼）
     let mJ = s.match(/^(?:\[\d+\]\s*)?(.+?)\.\s*(.+?)\[J\]\.\s*(.+?)[,，]\s*(\d{4})\s*[,，]?\s*(?:(\d+)\s*)?[(（]\s*0?([0-9A-Za-z\-/－]+)\s*[)）]\s*(?:[:：]\s*([0-9a-zA-Z\-–—+~－]+))?\.?$/);
     if (mJ) {
       let [, author, title, journal, year, vol, issue, pages] = mJ;
@@ -327,7 +393,6 @@ function parseLine(line) {
       let line2 = joinParts([`${wrapBookKeepInner(journal)}${volIssue}`, formatRangePages(pages), dateStr]);
       return { key: normKey(line1), line1, line2, sortKey: extractSortYear(dateStr) };
     }
-    // 2) 期刊 [J]（無期數，如年刊）
     let mJ2 = s.match(/^(?:\[\d+\]\s*)?(.+?)\.\s*(.+?)\[J\]\.\s*(.+?)[,，]\s*(\d{4})\s*(?:[:：]\s*([0-9a-zA-Z\-–—+~－]+))?\.?$/);
     if (mJ2) {
       let [, author, title, journal, year, pages] = mJ2;
@@ -336,7 +401,6 @@ function parseLine(line) {
       let line2 = joinParts([wrapBookKeepInner(journal), formatRangePages(pages), dateStr]);
       return { key: normKey(line1), line1, line2, sortKey: extractSortYear(dateStr) };
     }
-    // 3) 學位論文 [D]
     let mD = s.match(/^(?:\[\d+\]\s*)?(.+?)\.\s*(.+?)\[D\]\.\s*(.+?)[,，]\s*(\d{4})\.?$/);
     if (mD) {
       let [, author, title, school, year] = mD;
@@ -345,16 +409,14 @@ function parseLine(line) {
       let line2 = joinParts([`${convText(school)}學位論文（請補碩／博士與頁數）`, dateStr]);
       return { key: normKey(line1), line1, line2, sortKey: extractSortYear(dateStr) };
     }
-    // 4) 報紙 [N]
     let mN = s.match(/^(?:\[\d+\]\s*)?(.+?)\.\s*(.+?)\[N\]\.\s*(.+?)[,，]\s*(\d{4}-\d{1,2}-\d{1,2})\s*(?:[(（](.+?)[)）])?\.?$/);
     if (mN) {
-      let [, author, title, paper, ymd,版] = mN;
+      let [, author, title, paper, ymd, ban] = mN;
       let line1 = joinParts([wrapTitle(title, false), formatAuthor(author)]);
       let dateStr = formatDate(ymd);
-      let line2 = joinParts([wrapBookKeepInner(paper), 版 ? `第${convText(版)}版` : '', dateStr]);
+      let line2 = joinParts([wrapBookKeepInner(paper), ban ? `第${convText(ban)}版` : '', dateStr]);
       return { key: normKey(line1), line1, line2, sortKey: extractSortYear(dateStr) };
     }
-    // 5) 會議論文 [C]
     let mC = s.match(/^(?:\[\d+\]\s*)?(.+?)\.\s*(.+?)\[C\]\/\/\s*(.+?)[,，.]\s*(\d{4})\s*(?:[:：]\s*([0-9a-zA-Z\-–—+~]+))?\.?$/);
     if (mC) {
       let [, author, title, conf, year, pages] = mC;
@@ -364,6 +426,11 @@ function parseLine(line) {
       return { key: normKey(line1), line1, line2, sortKey: extractSortYear(dateStr) };
     }
     return null;
+  }
+
+  // 若在「臺灣期刊」誤貼了華藝 APA（無 Tab 且有（YYYY）。），自動救回來！
+  if (currentMode === 'tw_journal' && !line.includes('\t') && /[（(]\d{4}[)）][。.]/.test(line)) {
+    return parseAiritiApa(line);
   }
 
   let cols = line.includes('\t') ? line.split('\t') : line.split(/\s{2,}/);
@@ -440,7 +507,7 @@ function parseExistingBlocks(rawLines) {
 function checkWarnings(line1, sub, warnings) {
   const both = line1 + sub;
   if (/商務(?!印書館)/.test(sub)) warnings.push(`簡稱提醒（商務）：${sub}`);
-  if (/[台臺]大(?!中文|大學)/.test(sub)) warnings.push(`簡稱提醒（台大）：${sub}`);
+  if (/[台臺]大(?!中文|大學|文史)/.test(sub)) warnings.push(`簡稱提醒（台大）：${sub}`);
   if (/(大學學|學院學)》/.test(sub)) warnings.push(`疑似漏打「報」字：${sub}`);
   const isDefinitelyQingZhaoYi = /清代趙翼|甌北|廿二史|陔餘叢考|簷曝雜記|武功紀盛/.test(both);
   if (!isDefinitelyQingZhaoYi && (/浦渚|四端七情|中庸/.test(both) || /朝鮮/.test(both))) {
@@ -461,6 +528,9 @@ function convert() {
   } else {
     let lines = raw.split(/\r?\n/).map(l => stripInvisible(l).trim()).filter(Boolean);
     if (currentMode === 'cnki') lines = parseCnkiLines(lines);
+    if (currentMode === 'airiti' || (currentMode === 'tw_journal' && lines.some(l => !l.includes('\t') && /[（(]\d{4}[)）][。.]/.test(l)))) {
+      lines = joinWrappedAiriti(lines);
+    }
     for (const line of lines) {
       const res = parseLine(line);
       if (res) items.push(res);
